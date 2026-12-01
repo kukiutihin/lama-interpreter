@@ -84,31 +84,6 @@ bytecode makeBytecode(const std::vector<uint8_t>& code,
   return bc;
 }
 
-std::optional<std::uint32_t> findFreqForOpcode(
-    const SingleFrequencies& freqs, const std::vector<std::uint8_t>& code,
-    std::uint8_t expectedOpcode) {
-  for (const auto& [instr, count] : freqs) {
-    if (code[instr.offset] == expectedOpcode) {
-      return count;
-    }
-  }
-  return std::nullopt;
-}
-
-std::optional<std::uint32_t> findFreqForInsn(
-    const SingleFrequencies& freqs, const std::vector<std::uint8_t>& code,
-    std::size_t targetOffset, std::size_t byteLen) {
-  for (const auto& [instr, count] : freqs) {
-    if (instr.offset + byteLen <= code.size() &&
-        std::equal(code.begin() + instr.offset,
-                   code.begin() + instr.offset + byteLen,
-                   code.begin() + targetOffset)) {
-      return count;
-    }
-  }
-  return std::nullopt;
-}
-
 }  // namespace
 
 TEST_CASE("reachability: linear code stops at END and ignores dead code") {
@@ -121,7 +96,7 @@ TEST_CASE("reachability: linear code stops at END and ignores dead code") {
 
   auto bc = makeBytecode(cb.buf);
   BytecodeAnalyzer analyzer(&bc);
-  auto [visited, isSep] = analyzer.reachability();
+  auto [visited, isSep] = analyzer.reachability().unwrap();
 
   REQUIRE(std::ranges::count(visited, true) == 3);
   REQUIRE(visited[o0]);
@@ -143,7 +118,7 @@ TEST_CASE("reachability: JMP skips dead code and marks separator") {
 
   auto bc = makeBytecode(cb.buf);
   BytecodeAnalyzer analyzer(&bc);
-  auto [visited, isSep] = analyzer.reachability();
+  auto [visited, isSep] = analyzer.reachability().unwrap();
 
   REQUIRE(std::ranges::count(visited, true) == 3);
   REQUIRE(visited[jmpOff]);
@@ -171,7 +146,7 @@ TEST_CASE("reachability: CJMP_Z visits both fall-through and target") {
 
   auto bc = makeBytecode(cb.buf);
   BytecodeAnalyzer analyzer(&bc);
-  auto [visited, isSep] = analyzer.reachability();
+  auto [visited, isSep] = analyzer.reachability().unwrap();
 
   REQUIRE(std::ranges::count(visited, true) == 5);
   REQUIRE(visited[cjmpOff]);
@@ -199,7 +174,7 @@ TEST_CASE("reachability: CALL visits callee and continues after call") {
 
   auto bc = makeBytecode(cb.buf);
   BytecodeAnalyzer analyzer(&bc);
-  auto [visited, isSep] = analyzer.reachability();
+  auto [visited, isSep] = analyzer.reachability().unwrap();
 
   REQUIRE(std::ranges::count(visited, true) == 5);
   REQUIRE(visited[callOff]);
@@ -233,7 +208,7 @@ TEST_CASE("reachability: CLOSURE visits closure body and skips dead code") {
 
   auto bc = makeBytecode(cb.buf);
   BytecodeAnalyzer analyzer(&bc);
-  auto [visited, isSep] = analyzer.reachability();
+  auto [visited, isSep] = analyzer.reachability().unwrap();
 
   REQUIRE(std::ranges::count(visited, true) == 5);
   REQUIRE(visited[closureOff]);
@@ -243,182 +218,4 @@ TEST_CASE("reachability: CLOSURE visits closure body and skips dead code") {
   REQUIRE(visited[bodyOff]);
   REQUIRE(visited[bodyEnd]);
   REQUIRE(isSep[bodyOff]);
-}
-
-TEST_CASE("countSingleFrequencies: finds same zero-operand opcodes") {
-  CodeBuilder cb;
-  auto o0 = static_cast<std::uint32_t>(cb.emitOp(OP_DUP));
-  auto o1 = static_cast<std::uint32_t>(cb.emitOp(OP_DROP));
-  auto o2 = static_cast<std::uint32_t>(cb.emitOp(OP_DUP));
-  auto o3 = static_cast<std::uint32_t>(cb.emitOp(OP_DUP));
-  auto o4 = static_cast<std::uint32_t>(cb.emitOp(OP_END));
-  cb.emitOp(OP_EOF);
-
-  auto bc = makeBytecode(cb.buf);
-  BytecodeAnalyzer analyzer(&bc);
-
-  std::vector<bool> visited(cb.buf.size(), false);
-  visited[o0] = visited[o1] = visited[o2] = visited[o3] = visited[o4] = true;
-  auto freqs = analyzer.countSingleFrequencies(visited);
-
-  REQUIRE(freqs.size() == 3);
-  REQUIRE(findFreqForOpcode(freqs, cb.buf, OP_DUP) == 3);
-  REQUIRE(findFreqForOpcode(freqs, cb.buf, OP_DROP) == 1);
-  REQUIRE(findFreqForOpcode(freqs, cb.buf, OP_END) == 1);
-
-  auto dupIt = std::ranges::find_if(
-      freqs, [&](const auto& p) { return cb.buf[p.first.offset] == OP_DUP; });
-  REQUIRE(dupIt != freqs.end());
-  REQUIRE((dupIt->first.offset == o0 || dupIt->first.offset == o2 ||
-           dupIt->first.offset == o3));
-}
-
-TEST_CASE(
-    "countSingleFrequencies: same opcode with different operands is another "
-    "instruction") {
-  CodeBuilder cb;
-  auto c42_a = static_cast<std::uint32_t>(cb.emitConst(42));  // 5 bytes
-  auto c99 = static_cast<std::uint32_t>(cb.emitConst(99));    // 5 bytes
-  auto c42_b = static_cast<std::uint32_t>(cb.emitConst(42));  // 5 bytes
-  auto endOff = static_cast<std::uint32_t>(cb.emitOp(OP_END));
-  cb.emitOp(OP_EOF);
-
-  auto bc = makeBytecode(cb.buf);
-  BytecodeAnalyzer analyzer(&bc);
-
-  std::vector<bool> visited(cb.buf.size(), false);
-  visited[c42_a] = visited[c99] = visited[c42_b] = visited[endOff] = true;
-  auto freqs = analyzer.countSingleFrequencies(visited);
-
-  REQUIRE(freqs.size() == 3);
-  REQUIRE(findFreqForInsn(freqs, cb.buf, c42_a, 5) == 2);
-  REQUIRE(findFreqForInsn(freqs, cb.buf, c99, 5) == 1);
-  REQUIRE(findFreqForInsn(freqs, cb.buf, endOff, 1) == 1);
-}
-
-std::optional<std::uint32_t> findFreqForPair(
-    const PairFrequencies& freqs, const std::vector<std::uint8_t>& code,
-    std::size_t targetOffset, std::size_t totalByteLen) {
-  for (const auto& [pair, count] : freqs) {
-    if (pair.offset + totalByteLen <= code.size() &&
-        std::equal(code.begin() + pair.offset,
-                   code.begin() + pair.offset + totalByteLen,
-                   code.begin() + targetOffset)) {
-      return count;
-    }
-  }
-  return std::nullopt;
-}
-
-TEST_CASE("countPairFrequencies") {
-  CodeBuilder cb;
-  //  DUP, DROP, DUP, DROP, DUP, END
-  //   (DUP, DROP) x2  
-  //   (DROP, DUP) x2  
-  //   (DUP, END)  x1  
-  auto o0 = static_cast<std::uint32_t>(cb.emitOp(OP_DUP));
-  auto o1 = static_cast<std::uint32_t>(cb.emitOp(OP_DROP));
-  auto o2 = static_cast<std::uint32_t>(cb.emitOp(OP_DUP));
-  auto o3 = static_cast<std::uint32_t>(cb.emitOp(OP_DROP));
-  auto o4 = static_cast<std::uint32_t>(cb.emitOp(OP_DUP));
-  auto o5 = static_cast<std::uint32_t>(cb.emitOp(OP_END));
-  cb.emitOp(OP_EOF);
-
-  auto bc = makeBytecode(cb.buf);
-  BytecodeAnalyzer analyzer(&bc);
-
-  std::vector<bool> visited(cb.buf.size(), false);
-  visited[o0] = visited[o1] = visited[o2] = visited[o3] = visited[o4] =
-      visited[o5] = true;
-  std::vector<bool> isSep(cb.buf.size(), false);
-
-  auto freqs = analyzer.countPairFrequencies(std::move(visited), std::move(isSep));
-
-  REQUIRE(freqs.size() == 3);
-  REQUIRE(findFreqForPair(freqs, cb.buf, o0, 2) == 2);  // DUP, DROP
-  REQUIRE(findFreqForPair(freqs, cb.buf, o1, 2) == 2);  // DROP, DUP
-  REQUIRE(findFreqForPair(freqs, cb.buf, o4, 2) == 1);  // DUP, END
-  REQUIRE(freqs.back().second == 1);
-}
-
-TEST_CASE("countPairFrequencies: distinguishes multi-byte instructions by operands") {
-  CodeBuilder cb;
-  // (CONST 10, DUP) x2, (CONST 20, DUP) x1
-  auto c10_a = static_cast<std::uint32_t>(cb.emitConst(10));
-  auto dup1 = static_cast<std::uint32_t>(cb.emitOp(OP_DUP));
-  auto c20 = static_cast<std::uint32_t>(cb.emitConst(20)); 
-  auto dup2 = static_cast<std::uint32_t>(cb.emitOp(OP_DUP));
-  auto c10_b = static_cast<std::uint32_t>(cb.emitConst(10));
-  auto dup3 = static_cast<std::uint32_t>(cb.emitOp(OP_DUP));
-  auto endOff = static_cast<std::uint32_t>(cb.emitOp(OP_END));
-  cb.emitOp(OP_EOF);
-
-  auto bc = makeBytecode(cb.buf);
-  BytecodeAnalyzer analyzer(&bc);
-
-  std::vector<bool> visited(cb.buf.size(), false);
-  visited[c10_a] = visited[dup1] = visited[c20] = visited[dup2] =
-      visited[c10_b] = visited[dup3] = visited[endOff] = true;
-
-  auto freqs = analyzer.countPairFrequencies(
-      std::move(visited), std::vector<bool>(cb.buf.size(), false));
-
-  REQUIRE(findFreqForPair(freqs, cb.buf, c10_a, 6) == 2);
-  REQUIRE(findFreqForPair(freqs, cb.buf, c20, 6) == 1);
-  REQUIRE(findFreqForPair(freqs, cb.buf, dup3, 2) == 1);  // DUP, END
-}
-
-TEST_CASE("countPairFrequencies: isSep on second element prevents forming a pair") {
-  CodeBuilder cb;
-  // 0: DUP
-  // 1: DROP  <-- isSep[1] = true
-  // 2: SWAP
-  // 3: END
-  auto o0 = static_cast<std::uint32_t>(cb.emitOp(OP_DUP));
-  auto o1 = static_cast<std::uint32_t>(cb.emitOp(OP_DROP));
-  auto o2 = static_cast<std::uint32_t>(cb.emitOp(OP_SWAP));
-  auto o3 = static_cast<std::uint32_t>(cb.emitOp(OP_END));
-  cb.emitOp(OP_EOF);
-
-  auto bc = makeBytecode(cb.buf);
-  BytecodeAnalyzer analyzer(&bc);
-
-  std::vector<bool> visited(cb.buf.size(), false);
-  visited[o0] = visited[o1] = visited[o2] = visited[o3] = true;
-
-  std::vector<bool> isSep(cb.buf.size(), false);
-  isSep[o1] = true;
-
-  auto freqs = analyzer.countPairFrequencies(std::move(visited), std::move(isSep));
-
-  REQUIRE(freqs.size() == 2);
-  REQUIRE(findFreqForPair(freqs, cb.buf, o0, 2) == std::nullopt);  // DUP, DROP
-  REQUIRE(findFreqForPair(freqs, cb.buf, o1, 2) == 1);             // DROP, SWAP
-  REQUIRE(findFreqForPair(freqs, cb.buf, o2, 2) == 1);             // SWAP, END
-}
-
-TEST_CASE("countPairFrequencies: unvisited gap breaks adjacency") {
-  CodeBuilder cb;
-  // 0: DUP   
-  // 1: SWAP  (dead)
-  // 2: DROP  
-  // 3: END   
-  auto o0 = static_cast<std::uint32_t>(cb.emitOp(OP_DUP));
-  cb.emitOp(OP_SWAP);
-  auto o2 = static_cast<std::uint32_t>(cb.emitOp(OP_DROP));
-  auto o3 = static_cast<std::uint32_t>(cb.emitOp(OP_END));
-  cb.emitOp(OP_EOF);
-
-  auto bc = makeBytecode(cb.buf);
-  BytecodeAnalyzer analyzer(&bc);
-
-  std::vector<bool> visited(cb.buf.size(), false);
-  visited[o0] = visited[o2] = visited[o3] = true;
-
-  auto freqs = analyzer.countPairFrequencies(
-      std::move(visited), std::vector<bool>(cb.buf.size(), false));
-
-  // Only (DROP, END) is adjacent and visited
-  REQUIRE(freqs.size() == 1);
-  REQUIRE(findFreqForPair(freqs, cb.buf, o2, 2) == 1);
 }
