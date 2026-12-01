@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <span>
 #include <utility>
+#include <cstring>
 #include <vector>
 
 #include "disassemble.h"
