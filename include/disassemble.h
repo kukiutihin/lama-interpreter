@@ -47,11 +47,8 @@ static void print_escaped_string(FILE* f, const char* s) {
 
 inline static size_t disassemble(FILE* f, byte_reader* reader,
                                  const bytecode* bc) {
-  size_t offset = reader_pos(reader);
   size_t start = reader->pos;
   uint8_t x = reader_u8(reader);
-
-  fprintf(f, "0x%.8x:\t", (unsigned int)offset);
 
   switch (x) {
     case OP_BINOP_ADD:
@@ -71,16 +68,16 @@ inline static size_t disassemble(FILE* f, byte_reader* reader,
       break;
 
     case OP_CONST:
-      fprintf(f, "%s\t%d", opcode_to_string(x), reader_i32(reader));
+      fprintf(f, "%s %d", opcode_to_string(x), reader_i32(reader));
       break;
 
     case OP_STRING:
-      fprintf(f, "%s\t", opcode_to_string(x));
+      fprintf(f, "%s ", opcode_to_string(x));
       print_escaped_string(f, bytecode_get_string(bc, reader_i32(reader)));
       break;
 
     case OP_SEXP:
-      fprintf(f, "%s\t", opcode_to_string(x));
+      fprintf(f, "%s ", opcode_to_string(x));
       print_escaped_string(f, bytecode_get_string(bc, reader_i32(reader)));
       fprintf(f, " %d", reader_i32(reader));
       break;
@@ -97,7 +94,7 @@ inline static size_t disassemble(FILE* f, byte_reader* reader,
     case OP_JMP:
     case OP_CJMP_Z:
     case OP_CJMP_NZ:
-      fprintf(f, "%s\t0x%.8x", opcode_to_string(x),
+      fprintf(f, "%s 0x%.8x", opcode_to_string(x),
               (unsigned int)reader_i32(reader));
       break;
 
@@ -109,23 +106,23 @@ inline static size_t disassemble(FILE* f, byte_reader* reader,
     case OP_ST_LOC:
     case OP_ST_ARG:
     case OP_ST_CLO:
-      fprintf(f, "%s\t%d", opcode_to_string(x), reader_i32(reader));
+      fprintf(f, "%s %d", opcode_to_string(x), reader_i32(reader));
       break;
 
     case OP_BEGIN:
-      fprintf(f, "%s\t%d ", opcode_to_string(x), reader_i32(reader));
+      fprintf(f, "%s %d ", opcode_to_string(x), reader_i32(reader));
       fprintf(f, "%d", reader_i32(reader));
       break;
 
     case OP_BEGIN_CLOSURE:
-      fprintf(f, "%s\t%d ", opcode_to_string(x), reader_i32(reader));
+      fprintf(f, "%s %d ", opcode_to_string(x), reader_i32(reader));
       fprintf(f, "%d ", reader_i32(reader));
       fprintf(f, "%d", reader_i32(reader));
       break;
 
     case OP_CLOSURE: {
       int32_t n;
-      fprintf(f, "%s\t0x%.8x", opcode_to_string(x),
+      fprintf(f, "%s 0x%.8x", opcode_to_string(x),
               (unsigned int)reader_i32(reader));
       n = reader_i32(reader);
       fprintf(f, " %d", n);
@@ -139,24 +136,24 @@ inline static size_t disassemble(FILE* f, byte_reader* reader,
     case OP_CALLC:
     case OP_ARRAY:
     case OP_LINE:
-      fprintf(f, "%s\t%d", opcode_to_string(x), reader_i32(reader));
+      fprintf(f, "%s %d", opcode_to_string(x), reader_i32(reader));
       break;
 
     case OP_CALL:
-      fprintf(f, "%s\t0x%.8x ", opcode_to_string(x),
+      fprintf(f, "%s 0x%.8x ", opcode_to_string(x),
               (unsigned int)reader_i32(reader));
       fprintf(f, "%d", reader_i32(reader));
       break;
 
     case OP_TAG:
-      fprintf(f, "%s\t", opcode_to_string(x));
+      fprintf(f, "%s ", opcode_to_string(x));
       print_escaped_string(f, bytecode_get_string(bc, reader_i32(reader)));
       fprintf(f, " %d", reader_i32(reader));
       break;
 
     case OP_FAIL:
     case OP_FAIL_KEEP:
-      fprintf(f, "%s\t%d", opcode_to_string(x), reader_i32(reader));
+      fprintf(f, "%s %d ", opcode_to_string(x), reader_i32(reader));
       fprintf(f, "%d", reader_i32(reader));
       break;
 
@@ -171,18 +168,15 @@ inline static size_t disassemble(FILE* f, byte_reader* reader,
       break;
 
     case OP_BARRAY:
-      fprintf(f, "%s\t%d", opcode_to_string(x), reader_i32(reader));
+      fprintf(f, "%s %d", opcode_to_string(x), reader_i32(reader));
       break;
 
     case OP_EOF:
-      fprintf(f, "%s\n", opcode_to_string(x));
-      break;
-
     default:
-      fprintf(f, "%s\n", opcode_to_string(x));
+      fprintf(f, "%s", opcode_to_string(x));
+      break;
   }
 
-  fprintf(f, "\n");
   return reader->pos - start;
 }
 

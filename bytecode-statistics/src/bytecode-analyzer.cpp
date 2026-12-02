@@ -8,8 +8,6 @@
 #include <functional>
 #include <print>
 #include <ranges>
-#include <sstream>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -38,12 +36,12 @@ WorkingSet BytecodeAnalyzer::reachability() {
   while (!set.empty()) {
     reader.pos = set.pop();
 
-    while (reader.pos < reader.size && set.visit(reader.pos)) {
+    while (reader.pos < reader.size) {
       auto info = getInfo(&reader, bc);
 
       if (info.hasTarget && info.target >= 0) set.push(info.target);
       if (info.breaksFlow) set.setSeparator(reader.pos);
-      if (info.isEof) break;
+      if (info.isEof || !set.visit(reader.pos)) break;
     }
   }
 
@@ -52,61 +50,41 @@ WorkingSet BytecodeAnalyzer::reachability() {
 
 void BytecodeAnalyzer::printStatistics() {
   auto [visited, isSep] = reachability().unwrap();
-
-  std::stringstream buffer;
-  char* insnBuffer = nullptr;
-  size_t size = 0;
-  std::FILE* f = open_memstream(&insnBuffer, &size);
+  std::FILE* f = stdout;
 
   byte_reader reader;
   reader_init(&reader, bc->code, bc->code_size);
 
-  auto readInsn = [&](std::size_t pos, char endChar) -> std::string_view {
-    std::rewind(f);
-    reader.pos = pos;
-
-    disassemble(f, &reader, bc);
-    std::fflush(f);
-
-    if (size > 0 && insnBuffer[size - 1] == '\n')
-      insnBuffer[size - 1] = endChar;
-    return std::string_view(insnBuffer, size);
-  };
-
   auto single = countSingleFrequencies(visited);
   auto pair = countPairFrequencies(std::move(visited), std::move(isSep));
 
+  auto printSingle = [&](auto s) {
+    reader.pos = s.first;
+    disassemble(f, &reader, bc);
+    std::println(f, ": {}", s.second);
+  };
+
+  auto printPair = [&](auto p) {
+    reader.pos = p.first;
+    disassemble(f, &reader, bc);
+    std::print(f, ", ");
+    disassemble(f, &reader, bc);
+    std::println(f, ": {}", p.second);
+  };
+
   size_t s = 0;
   size_t p = 0;
-  while (s < single.size() && p < pair.size()) {
-    if (single[s].second >= pair[p].second) {
-      buffer << readInsn(std::move(single[s].first), ':') << " "
-             << std::move(single[s].second) << "\n";
-      s++;
-    } else {
-      buffer << readInsn(std::move(pair[p].first), ',') << " ";
-      buffer << readInsn(reader.pos, ':') << " " << std::move(pair[p].second)
-             << "\n";
-      p++;
-    }
-  }
 
-  while (s < single.size()) {
-    buffer << readInsn(std::move(single[s].first), ':') << " "
-           << std::move(single[s].second) << "\n";
-    s++;
-  }
+  while (s < single.size() && p < pair.size())
+    if (single[s].second >= pair[p].second)
+      printSingle(single[s++]);
+    else
+      printPair(pair[p++]);
 
-  while (p < pair.size()) {
-    buffer << readInsn(std::move(pair[p].first), ',') << " ";
-    buffer << readInsn(reader.pos, ':') << " " << std::move(pair[p].second)
-           << "\n";
-    p++;
-  }
+  while (s < single.size()) printSingle(single[s++]);
+  while (p < pair.size()) printPair(pair[p++]);
 
   std::fclose(f);
-  std::free(insnBuffer);
-  std::println("{}", buffer.str());
 }
 
 template <Mode M>
@@ -163,7 +141,6 @@ PairFrequencies BytecodeAnalyzer::countPairFrequencies(
   while (i < visited.size()) {
     if (visited[i]) {
       if (!isSep[i] && hasPrev) insns.push_back(prev);
-
       prev = i;
       hasPrev = true;
       i += view.insnLen(i);

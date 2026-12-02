@@ -3,9 +3,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <span>
 #include <utility>
-#include <cstring>
 #include <vector>
 
 #include "disassemble.h"
@@ -41,9 +41,9 @@ class BytecodeView {
 
   std::span<const uint8_t> bytes(uint32_t offset) const noexcept {
     const uint8_t* p = bc->code + offset;
-    if constexpr (M == Mode::Single) {
+    if constexpr (M == Mode::Single)
       return {p, insnLen(offset)};
-    } else {
+    else {
       uint32_t l1 = insnLen(offset);
       uint32_t l2 = insnLen(offset + l1);
       return {p, l1 + l2};
@@ -97,24 +97,22 @@ class WorkingSet {
   WorkingSet(const WorkingSet&) = delete;
   WorkingSet(WorkingSet&& other) = default;
 
-  bool setSeparator(uint32_t offset) {
-    if (!isSep[offset]) {
-      isSep[offset] = true;
-      return true;
-    } else
-      return false;
+  void setSeparator(uint32_t offset) {
+    if (!isSep[offset]) isSep[offset] = true;
   }
 
   bool visit(uint32_t offset) {
-    if (!visited[offset]) {
-      visited[offset] = true;
-      return true;
-    } else
-      return false;
+    if (visited[offset]) return false;
+    visited[offset] = true;
+    return true;
   }
 
   void push(uint32_t offset) {
-    if (setSeparator(offset)) entries.push_back(offset);
+    setSeparator(offset);
+    if (!visited[offset]) {
+      visited[offset] = true;
+      entries.push_back(offset);
+    }
   }
 
   uint32_t pop() {
