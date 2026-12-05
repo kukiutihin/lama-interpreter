@@ -55,4 +55,4 @@ target_link_libraries(include
 )
 
 add_subdirectory(interpreter)
-add_subdirectory(bytecode-statistics)
+add_subdirectory(bytecode)
