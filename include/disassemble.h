@@ -6,7 +6,6 @@ extern "C" {
 #include "bytecode.h"
 #include "opcodes.h"
 #include "reader.h"
-#include "runtime.h"
 }
 
 static void print_escaped_string(FILE* f, const char* s) {

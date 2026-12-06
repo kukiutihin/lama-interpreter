@@ -1,13 +1,3 @@
-# include(FetchContent)
-
-# asmjit library
-# FetchContent_Declare(asmjit
-#     GIT_REPOSITORY https://github.com/asmjit/asmjit.git
-#     GIT_TAG        master
-# )
-# FetchContent_MakeAvailable(asmjit)
-
-
 add_executable(lamaj
   src/main.cpp
   src/virtual-machine.cpp
@@ -19,6 +9,13 @@ target_compile_options(lamaj PRIVATE
 
 target_link_libraries(lamaj PRIVATE 
   runtime
+  vm
   include
-  # asmjit::asmjit
+)
+
+find_program(BASH_PROGRAM bash REQUIRED)
+add_test(
+    NAME regression_tests
+    COMMAND "${BASH_PROGRAM}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/regression.sh"
 )

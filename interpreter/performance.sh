@@ -3,15 +3,14 @@
 LAMAC=lamac
 ROOT="$(pwd)"
 TEST="$ROOT/Lama/performance/Sort.lama"
+INTERPRETER="$ROOT/build/interpreter/lamaj"
 
-make -s app
 mkdir -p "$ROOT/perf"
-cd "$ROOT/perf"
+cd "$ROOT/perf" || exit
 
 cleanup() {
   cd "$ROOT" || exit
   rm -rf "$ROOT/perf"
-  make -s clean
 }
 trap cleanup EXIT
 
@@ -27,7 +26,7 @@ elapsed_ns1=$((end1 - start1))
 elapsed_sec1=$(awk "BEGIN {printf \"%.3f\", $elapsed_ns1 / 1000000000}")
 
 start2=$(date +%s%N)
-"$ROOT/app" "$name.bc"
+"$INTERPRETER" "$name.bc"
 end2=$(date +%s%N)
 
 elapsed_ns2=$((end2 - start2))

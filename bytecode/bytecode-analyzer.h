@@ -5,18 +5,17 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
-#include <ranges>
 #include <print>
+#include <ranges>
 #include <span>
 #include <utility>
 #include <vector>
 
+#include "app_runtime.h"
 #include "disassemble.h"
 
 extern "C" {
 #include "bytecode.h"
-
-extern _Noreturn void failure(char* s, ...);
 }
 
 using std::size_t;

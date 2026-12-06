@@ -52,6 +52,7 @@ target_compile_options(include INTERFACE
 )
 target_link_libraries(include
   INTERFACE vm
+  INTERFACE runtime
 )
 
 add_subdirectory(interpreter)

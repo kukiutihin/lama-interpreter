@@ -2,6 +2,7 @@
 
 LAMAC=lamac
 ROOT_DIR="$(pwd)"
+INTERPRETER="$ROOT_DIR/build/interpreter/lamaj"
 
 GREEN='\033[1;32m'
 RED='\033[1;31m'
@@ -11,11 +12,9 @@ RESET='\033[0m'
 cleanup() {
   cd "$ROOT_DIR" || exit
   rm -rf "$ROOT_DIR/tests"
-  make -s clean
 }
 trap cleanup EXIT
 
-make -s app
 mkdir -p "$ROOT_DIR/tests"
 cd "$ROOT_DIR/tests" || exit
 
@@ -46,9 +45,9 @@ run_suite() {
 
     local actual
     if [[ -f "$input" ]]; then
-      actual=$("$ROOT_DIR/app" "$name.bc" < "$input" 2>&1)
+      actual=$("$INTERPRETER" "$name.bc" < "$input" 2>&1)
     else
-      actual=$("$ROOT_DIR/app" "$name.bc" < /dev/null 2>&1)
+      actual=$("$INTERPRETER" "$name.bc" < /dev/null 2>&1)
     fi
 
     echo -en "${BOLD}TEST: ${name}${RESET} "

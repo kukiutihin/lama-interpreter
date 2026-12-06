@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <cstring>
 
-#include "app-runtime.h"
+#include "app_runtime.h"
 
 static const std::uint32_t MAGIC = 0x614D614C;  // LaMa
 static const std::int32_t VERSION = 1;
