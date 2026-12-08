@@ -10,7 +10,7 @@
 #include "tokens.h"
 
 static constexpr size_t ELEMSIZE = sizeof(ptrt);
-static constexpr size_t STACKSIZE = 64 * 1024 * ELEMSIZE;
+static constexpr size_t STACKSIZE = 64 * 1024;
 
 class VirtualMachine {
   ptrt stack[STACKSIZE];
@@ -90,6 +90,12 @@ class VirtualMachine {
   }
 
   [[gnu::always_inline]] void push(ptrt value) {
+    if (stackOffset() + 1 >= STACKSIZE)
+      failure(
+          "stack overflow: current depth %zu + max depth %u >= %zu (%s:%zu)",
+          stackOffset(), stackOffset() + 1, STACKSIZE, getLastTokenString(),
+          getLastTokenOffset());
+
     *reinterpret_cast<ptrt*>(__gc_stack_bottom) = value;
     __gc_stack_bottom += ELEMSIZE;
   }
@@ -119,9 +125,7 @@ class VirtualMachine {
     return var;
   };
 
-  [[gnu::always_inline]] std::int32_t i32() {
-    return read<std::int32_t>();
-  };
+  [[gnu::always_inline]] std::int32_t i32() { return read<std::int32_t>(); };
 
   [[gnu::always_inline]] std::int32_t u8() { return read<std::uint8_t>(); };
 

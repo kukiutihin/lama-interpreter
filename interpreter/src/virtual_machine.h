@@ -18,7 +18,7 @@ using std::size_t;
 using std::uint8_t;
 
 static constexpr size_t ELEMSIZE = sizeof(ptrt);
-static constexpr size_t STACKSIZE = 64 * 1024 * ELEMSIZE;
+static constexpr size_t STACKSIZE = 64 * 1024;
 
 class VirtualMachine {
   ptrt stack[STACKSIZE];
