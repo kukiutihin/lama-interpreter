@@ -5,7 +5,7 @@
 #include <optional>
 #include <vector>
 
-#include "bytecode-analyzer.h"
+#include "bytecode_analyzer.h"
 
 extern "C" {
 #include "opcodes.h"
