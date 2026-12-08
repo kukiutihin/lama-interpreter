@@ -119,11 +119,11 @@ class VirtualMachine {
     return var;
   };
 
-  [[gnu::always_inline]] std::int32_t readI32() {
+  [[gnu::always_inline]] std::int32_t i32() {
     return read<std::int32_t>();
   };
 
-  [[gnu::always_inline]] std::int32_t readU8() { return read<std::uint8_t>(); };
+  [[gnu::always_inline]] std::int32_t u8() { return read<std::uint8_t>(); };
 
   [[gnu::always_inline]] ptrt* getGlobal(std::int32_t index) {
     if (index < 0 || index >= globalsCount)

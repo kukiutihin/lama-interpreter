@@ -8,7 +8,6 @@
 
 #include "app_runtime.h"
 #include "bytecode.h"
-#include "reader.h"
 
 extern "C" {
 #include "opcodes.h"
@@ -24,19 +23,27 @@ static constexpr size_t STACKSIZE = 64 * 1024 * ELEMSIZE;
 class VirtualMachine {
   ptrt stack[STACKSIZE];
 
+  const char* constantPool;
+  const std::int32_t poolSize;
+
   const uint8_t* baseIp;
   const uint8_t* currentOpIp;
-  size_t fp;
+  const uint8_t* ip;
 
-  const bytecode* bc;
-  byte_reader r;
+  size_t codeSize;
+  size_t globalsCount;
+
+  size_t fp;
 
  public:
   VirtualMachine(const bytecode* bytecode, const GC& gc)
-      : baseIp(bytecode->code),
+      : constantPool(bytecode->string_table),
+        poolSize(bytecode->string_table_size),
+        baseIp(bytecode->code),
         currentOpIp(bytecode->code),
-        bc(bytecode),
-        r(bytecode->code, bytecode->code_size),
+        ip(bytecode->code),
+        codeSize(bytecode->code_size),
+        globalsCount(bytecode->globals_count),
         fp(0) {
     initStack();
   }
@@ -45,6 +52,24 @@ class VirtualMachine {
   void initStack();
 
  private:
+  [[gnu::always_inline]] std::size_t ipOffset() { return ip - baseIp; }
+
+  template <typename T>
+  [[gnu::always_inline]] T read() {
+    T var;
+    std::memcpy(&var, ip, sizeof(T));
+    ip += sizeof(T);
+    return var;
+  };
+
+  [[gnu::always_inline]] std::int32_t i32() { return read<std::int32_t>(); };
+
+  [[gnu::always_inline]] std::int32_t u8() { return read<std::uint8_t>(); };
+
+  [[gnu::always_inline]] void jumpToIp(std::int32_t offset) {
+    ip = baseIp + offset;
+  };
+
   [[gnu::always_inline]] ptrt pop() {
     __gc_stack_bottom -= ELEMSIZE;
     return *reinterpret_cast<ptrt*>(__gc_stack_bottom);
@@ -167,13 +192,13 @@ class VirtualMachine {
   [[gnu::always_inline]] void callerSequence(int32_t argsCount,
                                              int32_t offset) {
     auto dest = *(baseIp + offset);
-    push(BOX(stackOffset() - argsCount));      // saving sp
-    push(BOX(reinterpret_cast<ptrt>(r.pos)));  // saving ip
-    r.pos = offset;
+    push(BOX(stackOffset() - argsCount));   // saving sp
+    push(BOX(reinterpret_cast<ptrt>(ip)));  // saving ip
+    ip = baseIp + offset;
   };
 
   [[gnu::always_inline]] const char* getFromConstPool(int32_t offset) {
-    return &bc->string_table[offset];
+    return &constantPool[offset];
   }
 
   [[gnu::always_inline]] void callBuiltin(int32_t offset) {

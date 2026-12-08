@@ -26,20 +26,20 @@ Running: verifier
 Time: 0.004s
 
 Running: lamaj (with verifier)
-Time: 0.398s
+Time: 0.415s
 
 Running: old_lamaj (with runtime checks)
-Time: 0.391s
+Time: 0.392s
 
 Running: lamac -s
-Time: 1.211s
+Time: 1.213s
 
 Running: lamac -i
-Time: 3.349s
+Time: 3.388s
 
 RESULTS (Sort)
-lamaj (with verifier):              0.398s  (1.02x slower)
-old_lamaj (with runtime checks):    0.391s  (1.00x - FASTEST)
-lamac -s:                           1.211s  (3.10x slower)
-lamac -i:                           3.349s  (8.56x slower)
+lamaj (with verifier):              0.415s  (1.06x slower)
+old_lamaj (with runtime checks):    0.392s  (1.00x - FASTEST)
+lamac -s:                           1.213s  (3.09x slower)
+lamac -i:                           3.388s  (8.64x slower)
 ```

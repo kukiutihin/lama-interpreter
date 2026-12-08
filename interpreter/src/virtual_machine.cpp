@@ -17,14 +17,14 @@ void VirtualMachine::initStack() {
   __gc_stack_bottom = __gc_stack_top;
 
   // reserves space for globals in stack
-  for (size_t i = 0; i < bc->globals_count; i++) push(BOX(0));
+  for (size_t i = 0; i < globalsCount; i++) push(BOX(0));
 
   // nobody saves ip for main function (call is not called)
   // we will save it here manually so that main can return control to EOF
-  push(BOX(0));                  // argc
-  push(BOX(0));                  // argv
-  push(BOX(bc->globals_count));  // sp
-  push(BOX(bc->code_size));      // ip
+  push(BOX(0));                                              // argc
+  push(BOX(0));                                              // argv
+  push(BOX(globalsCount));                                   // sp
+  push(BOX(reinterpret_cast<ptrt>(baseIp + codeSize - 1)));  // ip
 }
 
 /* STACK layout
@@ -60,7 +60,6 @@ void VirtualMachine::initStack() {
  * -------------
  *                 <- sp
  */
-
 void VirtualMachine::interpret() {
   static constexpr aint (*binopTable[])(void*, void*) = {
       Ls__Infix_43,    // OP_BINOP_ADD
@@ -79,8 +78,7 @@ void VirtualMachine::interpret() {
   };
 
   while (true) {
-    currentOpIp = r.data + r.pos;
-    reader_u8(&r);
+    currentOpIp = ip++;
 
     switch (*currentOpIp) {
       case OP_BINOP_ADD ... OP_BINOP_OR: {
@@ -102,20 +100,21 @@ void VirtualMachine::interpret() {
       }
 
       case OP_CONST:
-        push(BOX(reader_i32(&r)));
+        push(BOX(i32()));
         break;
 
       case OP_STRING: {
-        auto rawString = getFromConstPool(reader_i32(&r));
+        auto rawString = getFromConstPool(i32());
         auto ptr = Bstring(reinterpret_cast<aint*>(&rawString));
         push(reinterpret_cast<ptrt>(ptr));
         break;
       }
 
       case OP_SEXP: {
-        push(LtagHash(getFromConstPool(reader_i32(&r))));
+        auto tag = getFromConstPool(i32());
+        push(LtagHash(reinterpret_cast<const char*>(tag)));
 
-        auto n = reader_i32(&r);
+        auto n = i32();
         auto ptr =
             Bsexp(reinterpret_cast<aint*>(byOffset(stackOffset() - (n + 1))),
                   BOX(n + 1));
@@ -157,52 +156,58 @@ void VirtualMachine::interpret() {
       }
 
       case OP_LD_GLO: {
-        auto index = reader_i32(&r);
+        auto index = i32();
         push(*getGlobal(index));
         break;
       }
 
       case OP_LD_LOC: {
-        auto index = reader_i32(&r);
+        auto index = i32();
         push(*getLocal(index));
         break;
       }
 
       case OP_LD_ARG: {
-        auto index = reader_i32(&r);
+        auto index = i32();
         push(*getArg(index));
         break;
       }
 
       case OP_LD_CLO: {
-        auto index = reader_i32(&r);
+        auto index = i32();
         push(reinterpret_cast<ptrt>(getCapture(index)));
         break;
       }
 
       case OP_ST_GLO: {
-        auto index = reader_i32(&r);
+        auto index = i32();
         *getGlobal(index) = top();
         break;
       }
 
       case OP_ST_LOC: {
-        auto index = reader_i32(&r);
+        auto index = i32();
         *getLocal(index) = top();
         break;
       }
 
       case OP_ST_ARG: {
-        auto index = reader_i32(&r);
+        auto index = i32();
         *getArg(index) = top();
         break;
       }
 
       case OP_ST_CLO: {
-        auto index = reader_i32(&r);
+        auto index = i32();
         auto closure = *getClosure();
 
         auto capturesCount = *byOffset(fp - 2);
+        if (index < 0 || index >= capturesCount)
+          failure(
+              "incorrect closure capture index: %d, number of captures: %d "
+              "(%s:%s)",
+              index, capturesCount, getLastTokenString(), getLastTokenOffset());
+
         push(reinterpret_cast<ptrt>(Bsta(reinterpret_cast<void*>(closure),
                                          BOX(index + 1),
                                          reinterpret_cast<void*>(pop()))));
@@ -210,39 +215,39 @@ void VirtualMachine::interpret() {
       }
 
       case OP_JMP:
-        r.pos = reader_i32(&r);
+        jumpToIp(i32());
         break;
 
       case OP_CJMP_Z: {
-        auto offset = reader_i32(&r);
-        if (UNBOX(pop()) == 0) r.pos = offset;
+        auto offset = i32();
+        if (UNBOX(pop()) == 0) jumpToIp(offset);
         break;
       }
 
       case OP_CJMP_NZ: {
-        auto offset = reader_i32(&r);
-        if (UNBOX(pop()) != 0) r.pos = offset;
+        auto offset = i32();
+        if (UNBOX(pop()) != 0) jumpToIp(offset);
         break;
       }
 
       case OP_BEGIN: {
-        auto argsCount = unpackArgsCount(reader_i32(&r));
-        auto localsCount = reader_i32(&r);
+        auto argsCount = unpackArgsCount(i32());
+        auto localsCount = i32();
         prologue(localsCount, 0, argsCount);
         break;
       }
 
       case OP_BEGIN_CLOSURE: {
-        auto argsCount = unpackArgsCount(reader_i32(&r));
-        auto localsCount = reader_i32(&r);
-        auto capturesCount = reader_i32(&r);
+        auto argsCount = unpackArgsCount(i32());
+        auto localsCount = i32();
+        auto capturesCount = i32();
         prologue(localsCount, capturesCount, argsCount);
         break;
       }
 
       case OP_CALL: {
-        auto offset = reader_i32(&r);
-        auto argsCount = reader_i32(&r);
+        auto offset = i32();
+        auto argsCount = i32();
 
         // positive offset points to internal function in bytecode
         // negative points to external (built-in) function
@@ -255,7 +260,7 @@ void VirtualMachine::interpret() {
       }
 
       case OP_CALLC: {
-        auto argsCount = reader_i32(&r);
+        auto argsCount = i32();
         auto closureAddr =
             expectedClosure(byOffset(stackOffset() - argsCount - 1));
         auto closure = *closureAddr;
@@ -265,7 +270,7 @@ void VirtualMachine::interpret() {
         // [captures count][closure][arg_0]...[arg_n-1]...
         // ->
         // [arg_0]...[arg_n-1]...
-        for (size_t i = 0; i < argsCount; i++)
+        for (std::size_t i = 0; i < argsCount; i++)
           closureAddr[i] = closureAddr[i + 1];
 
         // ->
@@ -284,23 +289,20 @@ void VirtualMachine::interpret() {
         pop();  // captures count
         pop();  // args count
         fp = UNBOX(pop());
-        auto returnOffset = static_cast<size_t>(UNBOX(pop()));
+        ip = reinterpret_cast<std::uint8_t*>(UNBOX(pop()));
         stackJumpTo(UNBOX(pop()));  // jumps to saved sp
         push(returnValue);
-
-        if (returnOffset == bc->code_size) return;
-        r.pos = returnOffset;
         break;
       }
 
       case OP_CLOSURE: {
-        auto ipOffset = reader_i32(&r);
-        auto capturesCount = reader_i32(&r);
+        auto ipOffset = i32();
+        auto capturesCount = i32();
         push(BOX(ipOffset));
 
-        for (size_t i = 0; i < capturesCount; i++) {
-          auto kind = reader_u8(&r);
-          auto index = reader_i32(&r);
+        for (std::size_t i = 0; i < capturesCount; i++) {
+          auto kind = u8();
+          auto index = i32();
 
           switch (kind) {
             case GLO:  // global
@@ -318,6 +320,10 @@ void VirtualMachine::interpret() {
             case CLO:  // capture
               push(getCapture(index));
               break;
+
+            default:
+              failure("unknown capture kind: %d (%s:%d)", kind,
+                      getLastTokenString(), getLastTokenOffset());
           }
         }
 
@@ -332,35 +338,36 @@ void VirtualMachine::interpret() {
       }
 
       case OP_TAG: {
-        auto name = LtagHash(getFromConstPool(reader_i32(&r)));
-        auto fieldsCount = reader_i32(&r);
+        auto name =
+            LtagHash(reinterpret_cast<const char*>(getFromConstPool(i32())));
+        auto fieldsCount = i32();
         push(Btag(reinterpret_cast<void*>(pop()), name, BOX(fieldsCount)));
         break;
       }
 
       case OP_ARRAY: {
-        auto elementsCount = reader_i32(&r);
+        auto elementsCount = i32();
         push(Barray_patt(reinterpret_cast<void*>(pop()), BOX(elementsCount)));
         break;
       }
 
       case OP_FAIL: {
-        auto line = reader_i32(&r);
-        auto col = reader_i32(&r);
+        auto line = i32();
+        auto col = i32();
         pop();
         failure("Match error at %d:%d\n", line, col);
         break;
       }
 
       case OP_FAIL_KEEP: {
-        auto line = reader_i32(&r);
-        auto col = reader_i32(&r);
+        auto line = i32();
+        auto col = i32();
         failure("Match error at %d:%d\n", line, col);
         break;
       }
 
       case OP_LINE:
-        reader_i32(&r);
+        i32();
         break;
 
       case OP_PATT_STR_CMP:
@@ -393,7 +400,7 @@ void VirtualMachine::interpret() {
         break;
 
       case OP_BARRAY: {
-        auto n = reader_i32(&r);
+        auto n = i32();
         auto elems = byOffset(stackOffset() - n);
         auto array = Barray(reinterpret_cast<aint*>(elems), BOX(n));
         popN(n);
@@ -405,7 +412,7 @@ void VirtualMachine::interpret() {
         return;
 
       default:
-        failure("unknown token %d at %d", *currentOpIp, getLastTokenOffset());
+        failure("unknown token %d by %d", *currentOpIp, getLastTokenOffset());
     }
   }
 }
