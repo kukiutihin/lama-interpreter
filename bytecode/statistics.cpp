@@ -1,7 +1,7 @@
 #include <cstdio>
 #include <print>
 
-#include "bytecode-analyzer.h"
+#include "bytecode_analyzer.h"
 
 extern "C" {
 #include "bytecode.h"

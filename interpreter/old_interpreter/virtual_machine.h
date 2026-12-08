@@ -3,44 +3,41 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <string_view>
 #include <utility>
 
-#include "app_bytecode.hpp"
 #include "app_runtime.h"
-#include "readerw.hpp"
-
-extern "C" {
-#include "opcodes.h"
-}
+#include "bytecode_reader.h"
+#include "tokens.h"
 
 static constexpr size_t ELEMSIZE = sizeof(ptrt);
 static constexpr size_t STACKSIZE = 64 * 1024 * ELEMSIZE;
 
-enum SlotKind : uint8_t { GLO, LOC, ARG, CLO };
-
 class VirtualMachine {
   ptrt stack[STACKSIZE];
+
+  const std::uint8_t* constantPool;
+  const std::int32_t poolSize;
+  const std::size_t globalsCount;
 
   const uint8_t* baseIp;
   const uint8_t* ip;
   const uint8_t* currentOpIp;
+  const std::size_t codeSize;
   std::size_t fp;
-
-  const Bytecode& bc;
-  ReaderW r;
 
   // needed to use instead of real ip
   std::uint8_t dummyForEOF[1] = {OP_EOF};
   std::uint8_t* eof = &dummyForEOF[0];
 
  public:
-  VirtualMachine(const Bytecode& bytecode, const GC& gc)
-      : baseIp(bytecode.code),
+  VirtualMachine(Bytecode bytecode, const GC& gc)
+      : constantPool(bytecode.constantPool),
+        poolSize(bytecode.header.constPoolSize),
+        globalsCount(bytecode.header.globalsCount),
+        baseIp(bytecode.code),
         ip(bytecode.code),
         currentOpIp(bytecode.code),
-        bc(bytecode),
-        r(bytecode.code, bytecode.codeSize),
+        codeSize(bytecode.codeSize),
         fp(0) {
     initStack();
   }
@@ -61,7 +58,7 @@ class VirtualMachine {
 
   [[gnu::always_inline]] void expectedCorrectIpOffset(
       std::size_t offset) const {
-    if (offset < 0 || offset > (bc.codeSize - 1))
+    if (offset < 0 || offset > (codeSize - 1))
       failure("attempt to jump to invalid offset: %d (%s:%d)", offset,
               getLastTokenString(), getLastTokenOffset());
   }
@@ -108,13 +105,32 @@ class VirtualMachine {
 
   [[gnu::always_inline]] std::size_t ipOffset() { return ip - baseIp; }
 
+  template <typename T>
+  [[gnu::always_inline]] T read() {
+    if (ipOffset() + sizeof(T) > codeSize)
+      failure(
+          "attempt to read outside code boundaries, current position: %d, code "
+          "size: %d, bytes to read: %d",
+          ipOffset(), codeSize, sizeof(T));
+
+    T var;
+    std::memcpy(&var, ip, sizeof(T));
+    ip += sizeof(T);
+    return var;
+  };
+
+  [[gnu::always_inline]] std::int32_t readI32() {
+    return read<std::int32_t>();
+  };
+
+  [[gnu::always_inline]] std::int32_t readU8() { return read<std::uint8_t>(); };
+
   [[gnu::always_inline]] ptrt* getGlobal(std::int32_t index) {
-    if (index < 0 || index >= bc.header.globalsCount)
+    if (index < 0 || index >= globalsCount)
       failure(
           "incorrect global variable index: %d, number of global variables: %d "
           "(%s:%s)",
-          index, bc.header.globalsCount, getLastTokenString(),
-          getLastTokenOffset());
+          index, globalsCount, getLastTokenString(), getLastTokenOffset());
 
     return byOffset(index);
   };
@@ -158,7 +174,7 @@ class VirtualMachine {
   };
 
   [[gnu::always_inline]] const char* getLastTokenString() const {
-    return opcode_to_string(*currentOpIp);
+    return opToString((Token)*currentOpIp);
   };
 
   [[gnu::always_inline]] std::size_t getLastTokenOffset() const {
@@ -240,12 +256,11 @@ class VirtualMachine {
 
   [[gnu::always_inline]] const std::uint8_t* getFromConstPool(
       std::int32_t offset) {
-    if (offset < 0 || offset >= bc.header.constPoolSize)
+    if (offset < 0 || offset >= poolSize)
       failure(
           "invalid constant pool offset: %d, constant pool size: %d (%s:%d)",
-          offset, bc.header.constPoolSize, getLastTokenString(),
-          getLastTokenOffset());
-    return &bc.constantPool[offset];
+          offset, poolSize, getLastTokenString(), getLastTokenOffset());
+    return &constantPool[offset];
   }
 
   [[gnu::always_inline]] void callBuiltin(std::int32_t offset) {

@@ -9,12 +9,12 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(CTest)
 include(FetchContent)
 
-FetchContent_Declare(
-  Catch2
-  GIT_REPOSITORY https://github.com/catchorg/Catch2.git
-  GIT_TAG        v3.8.1 
-)
-FetchContent_MakeAvailable(Catch2)
+# FetchContent_Declare(
+#   Catch2
+#   GIT_REPOSITORY https://github.com/catchorg/Catch2.git
+#   GIT_TAG        v3.8.1 
+# )
+# FetchContent_MakeAvailable(Catch2)
 
 set(RUNTIME_DIR ${CMAKE_SOURCE_DIR}/Lama/runtime)
 add_library(runtime STATIC
@@ -47,13 +47,11 @@ add_library(include INTERFACE)
 target_include_directories(include INTERFACE
   ${INCLUDE_DIR}
 )
-target_compile_options(include INTERFACE
-  $<$<COMPILE_LANGUAGE:C, CXX>:-Wno-writable-strings>
-)
 target_link_libraries(include
   INTERFACE vm
   INTERFACE runtime
 )
 
 add_subdirectory(interpreter)
+add_subdirectory(interpreter/old_interpreter)
 add_subdirectory(bytecode)

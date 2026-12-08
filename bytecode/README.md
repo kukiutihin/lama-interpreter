@@ -1,6 +1,15 @@
-`statistics` collects and prints the frequencies of instruction sequences in the given file.
+`verifier` validates the given `.bc` bytecode file:
 
-### Build and run
+```bash
+cmake -B build 
+cmake --build build --target verifier
+./build/bytecode/verifier <bytecode file>
+```
+
+`verifier` also used by interpreter to statically validate bytecode before execution, eliminating most runtime checks.
+
+`statistics` collects and prints the frequencies of instruction sequences in the given file:
+
 ```bash
 cmake -B build 
 cmake --build build --target statistics
@@ -8,12 +17,3 @@ cmake --build build --target statistics
 ```
 
 The program requires Lama repository cloned in root, operation demonstrated in CI.
-
-### Tests
-
-To build and run bytecode-statistics tests only:
-```bash
-cmake -B build 
-cmake --build build --target bytecode_tests
-./build/bytecode/tests/bytecode_tests
-```

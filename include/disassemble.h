@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stdio.h>
+#include "app_runtime.h"
 
 extern "C" {
 #include "bytecode.h"

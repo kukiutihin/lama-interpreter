@@ -22,13 +22,24 @@ TEST: test002 PASSED
 
 To run performance comparison test for interpreters use `./performance`, example:
 ```sh
-# 100 iterations
-lamac -i: 0.096s
-lamaSkib: 0.021s
-WINNER: lamaSkib (4.48x faster)
+Running: verifier
+Time: 0.004s
 
-# 1000 iterations
-lamac -i: 3.439s
-lamaSkib: 1.423s
-WINNER: lamaSkib (2.42x faster)
+Running: lamaj (with verifier)
+Time: 0.398s
+
+Running: old_lamaj (with runtime checks)
+Time: 0.391s
+
+Running: lamac -s
+Time: 1.211s
+
+Running: lamac -i
+Time: 3.349s
+
+RESULTS (Sort)
+lamaj (with verifier):              0.398s  (1.02x slower)
+old_lamaj (with runtime checks):    0.391s  (1.00x - FASTEST)
+lamac -s:                           1.211s  (3.10x slower)
+lamac -i:                           3.349s  (8.56x slower)
 ```

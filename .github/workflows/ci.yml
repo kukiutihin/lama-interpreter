@@ -2,9 +2,9 @@ name: LamaStat CI
 
 on:
   push:
-    branches: [ main]
+    branches: [main]
   pull_request:
-    branches: [ main]
+    branches: [main]
 
 jobs:
   build-and-test:
@@ -17,9 +17,9 @@ jobs:
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake clang make 
+          sudo apt-get install -y cmake clang make
 
-      - name: clone Lama in the root
+      - name: Clone Lama in the root
         run: |
           git clone https://github.com/PLTools/Lama.git Lama
 
@@ -36,4 +36,3 @@ jobs:
       - name: Run lamastat on Sort.bc
         run: |
           ./build/bytecode-statistics/lamastat example/Sort.bc
-

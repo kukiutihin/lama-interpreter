@@ -1,16 +1,13 @@
 add_executable(lamaj
   src/main.cpp
-  src/virtual-machine.cpp
-)
-
-target_compile_options(lamaj PRIVATE
-  $<$<COMPILE_LANGUAGE:CXX>:-Wno-writable-strings>
+  src/virtual_machine.cpp
 )
 
 target_link_libraries(lamaj PRIVATE 
   runtime
   vm
   include
+  bytecode_lib
 )
 
 find_program(BASH_PROGRAM bash REQUIRED)

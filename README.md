@@ -4,7 +4,7 @@ A blazingly fast, zero-overhead and production ready bytecode interpreter and st
 
 Modules:
 - `/interpreter`: iterative Lama bytecode interpreter.
-- `/bytecode-statistics`: tool for collecting the frequency of opcode occurrence.
+- `/bytecode`: tools for bytecode verification and collecting statistics.
 
 ### Testing 
 ```

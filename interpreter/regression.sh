@@ -2,7 +2,7 @@
 
 LAMAC=lamac
 ROOT_DIR="$(pwd)"
-INTERPRETER="$ROOT_DIR/build/interpreter/lamaj"
+INTERPRETER="$(realpath "${1:-$ROOT_DIR/build/interpreter/lamaj}")"
 
 GREEN='\033[1;32m'
 RED='\033[1;31m'

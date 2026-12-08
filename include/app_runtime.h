@@ -37,7 +37,7 @@ extern aint Bsexp_tag_patt(void* x);
 extern aint Bboxed_patt(void* x);
 extern aint Bunboxed_patt(void* x);
 
-extern _Noreturn void failure(char* s, ...);
+extern void failure(const char* s, ...);
 
 extern aint Lwrite(aint n);
 extern aint Lread();
