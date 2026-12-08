@@ -31,5 +31,5 @@ target_link_libraries(verifier PRIVATE
 
 if(BUILD_TESTING)
   enable_testing()
-  # add_subdirectory(tests)
+  add_subdirectory(tests)
 endif()
